@@ -1,1 +1,42 @@
+name: build-from-source
+on: workflow_dispatch
 
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 300
+    env:
+      WORK_DIR: ${{ github.workspace }}/../work
+      DIST_DIR: ${{ github.workspace }}/../work/dist
+      EXPECTED_VERMAGIC: "6.6.118-android15-8-gc44b714366cc-abogki519650608-4k SMP preempt mod_unload modversions aarch64"
+      XIAOMI_ONLY_SYMS: "get_hw_country_version,get_hw_version_platform,nf_register_net_hooks,nf_unregister_net_hooks"
+    steps:
+      - name: Free disk space
+        run: sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/.ghcup /usr/local/lib/android /opt/hostedtoolcache/CodeQL && df -h /
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: "17" }
+      - name: Host packages
+        run: sudo apt-get update && sudo apt-get install -y bc flex bison libssl-dev libelf-dev cpio unzip
+
+      - name: Build Wi-Fi driver (baseline + AWDL), ABI-checked against Xiaomi 15
+        run: bash scripts/build/build_dada_ko.sh
+      - name: ABI-check AWDL driver against Xiaomi 15 Ultra stock driver
+        run: |
+          python3 scripts/build/verify_ko_abi.py "$WORK_DIR/out/qca_cld3_peach_v2-awdl.ko" \
+            --stock-json stock-artifacts/xuanyuan/stock_ko_abi.json \
+            --symvers stock-artifacts/dada/Module.symvers \
+            --expected-vermagic "$EXPECTED_VERMAGIC" \
+            --ignore-missing-stock "$XIAOMI_ONLY_SYMS" \
+            --out "$WORK_DIR/out/awdl_vs_xuanyuan_abi.json" > /dev/null
+          python3 -c "import json,sys; r=json.load(open(sys.argv[1])); print(r['status']); sys.exit(r['status']!='PASS')" "$WORK_DIR/out/awdl_vs_xuanyuan_abi.json"
+
+      - name: Build owly daemon + companion app
+        run: bash scripts/build/build_dada_userspace.sh
+
+      - name: Collect outputs
+        run: |
+          mkdir -p out && cp "$WORK_DIR"/out/*.ko "$WORK_DIR"/out/*.json "$DIST_DIR"/* out/
+          cd out && sha256sum * | tee SHA256SUMS.txt
+      - uses: actions/upload-artifact@v4
+        with: { name: airdrop-build, path: out/ }

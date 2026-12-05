@@ -6,6 +6,8 @@ REPO_ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 WORK_DIR="${WORK_DIR:-$PWD/work}"
 OUT_DIR="${OUT_DIR:-$WORK_DIR/out}"
 OMDROP_OWL_URL="${OMDROP_OWL_URL:-https://github.com/t4t5/omdrop-owl.git}"
+# Pinned: omdrop-owl Release 0.5.0. 0003-0007 apply cleanly; 0008 does not (it conflicts with 0006/0007).
+OMDROP_OWL_REF="${OMDROP_OWL_REF:-9d4b0fe23ba0625922eb500115093a0d738da749}"
 
 mkdir -p "$WORK_DIR/src" "$WORK_DIR/toolchains/rustup" "$WORK_DIR/toolchains/cargo" "$OUT_DIR"
 
@@ -21,14 +23,15 @@ rustup target add aarch64-unknown-linux-musl >/dev/null 2>&1 || true
 
 SRC_DIR="$WORK_DIR/src/omdrop-owl"
 if [[ ! -d "$SRC_DIR/.git" ]]; then
-  git clone --depth 1 "$OMDROP_OWL_URL" "$SRC_DIR"
+  git clone "$OMDROP_OWL_URL" "$SRC_DIR"
 fi
-git -C "$SRC_DIR" reset --hard HEAD
+git -C "$SRC_DIR" reset --hard "$OMDROP_OWL_REF"
 git -C "$SRC_DIR" clean -fd
 git -C "$SRC_DIR" apply "$REPO_ROOT/patches/0003-omdrop-owl-musl-renameat2.patch"
 git -C "$SRC_DIR" apply "$REPO_ROOT/patches/0004-omdrop-owl-android-standalone.patch"
 git -C "$SRC_DIR" apply "$REPO_ROOT/patches/0005-owly-mdns-periodic-reannounce.patch"
 git -C "$SRC_DIR" apply "$REPO_ROOT/patches/0006-owly-upload-speed-watchdog.patch"
+git -C "$SRC_DIR" apply "$REPO_ROOT/patches/0007-owly-android-progress-and-large-transfers.patch"
 
 CLANG_BIN="${CLANG_BIN:-$(command -v clang-18 || command -v clang)}"
 AR_BIN="${AR_BIN:-$(command -v llvm-ar-18 || command -v llvm-ar)}"
