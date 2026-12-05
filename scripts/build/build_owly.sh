@@ -6,7 +6,7 @@ REPO_ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 WORK_DIR="${WORK_DIR:-$PWD/work}"
 OUT_DIR="${OUT_DIR:-$WORK_DIR/out}"
 OMDROP_OWL_URL="${OMDROP_OWL_URL:-https://github.com/t4t5/omdrop-owl.git}"
-# Pinned: omdrop-owl Release 0.5.0. 0003-0007 apply cleanly; 0008 does not (it conflicts with 0006/0007).
+# Pinned: omdrop-owl Release 0.5.0. Original 0008 conflicts with 0006/0007, so the re-based copy is applied.
 OMDROP_OWL_REF="${OMDROP_OWL_REF:-9d4b0fe23ba0625922eb500115093a0d738da749}"
 
 mkdir -p "$WORK_DIR/src" "$WORK_DIR/toolchains/rustup" "$WORK_DIR/toolchains/cargo" "$OUT_DIR"
@@ -32,6 +32,7 @@ git -C "$SRC_DIR" apply "$REPO_ROOT/patches/0004-omdrop-owl-android-standalone.p
 git -C "$SRC_DIR" apply "$REPO_ROOT/patches/0005-owly-mdns-periodic-reannounce.patch"
 git -C "$SRC_DIR" apply "$REPO_ROOT/patches/0006-owly-upload-speed-watchdog.patch"
 git -C "$SRC_DIR" apply "$REPO_ROOT/patches/0007-owly-android-progress-and-large-transfers.patch"
+git -C "$SRC_DIR" apply "$REPO_ROOT/patches/0008-owly-live-photo-capabilities-on-0007.patch"
 
 CLANG_BIN="${CLANG_BIN:-$(command -v clang-18 || command -v clang)}"
 AR_BIN="${AR_BIN:-$(command -v llvm-ar-18 || command -v llvm-ar)}"
