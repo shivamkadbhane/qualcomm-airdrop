@@ -20,14 +20,11 @@ jobs:
             for x in $f; do echo "=== $x :: $1"; RE="$1" N="${3:-60}" awk 'BEGIN{re=ENVIRON["RE"];n=ENVIRON["N"]} $0~re{p=1} p{print NR": "$0; if(++c>=n) exit}' "$x"; done
           }
           L=cld/core/mac/src/pe
-          sed -n '1700,1860p' $L/lim/lim_process_action_frame.c | nl -ba -v1700
-          echo "##### action dispatch BA category"; grep -n "ACTION_CATEGORY_BACK\|case ACTION_CATEGORY\|lim_process_action_frame(" $L/lim/lim_process_action_frame.c | head -30
-          sed -n '2395,2440p' $L/lim/lim_process_action_frame.c | nl -ba -v2395
-          echo "##### lim_add_ndi_peer rest + callers"; sed -n '98,175p' $L/nan/nan_datapath.c | nl -ba -v98; grep -n "lim_add_ndi_peer(" $L/nan/nan_datapath.c
-          echo "##### ndi addba / ndp in action path"; grep -rn "NDI_MODE\|is_ndi\|QDF_NDI_MODE" $L/lim/lim_process_action_frame.c $L/lim/lim_process_mlm_rsp_messages.c $L/lim/lim_utils.c | head -20
-          fn '^QDF_STATUS lim_send_addba_response_frame\(' $L/lim 140
-          echo "##### peer assoc wmi send"; grep -rn "wmi_unified_peer_assoc_send\|wmi_unified_send_peer_assoc" cld/core/wma/src/wma_mgmt.c cmn/wmi/inc/wmi_unified_api.h | head
-          grep -n "target_rate_set\b" -A8 cmn/wmi/inc/wmi_unified_param.h | head -14
-          echo "##### mgmt rx -> lim for NDI"; grep -rn "WMI_VDEV_TYPE_NDI\|QDF_NDI_MODE" cld/core/wma/src/wma_mgmt.c | head
-          echo "##### cdp_find_peer_exist_on_vdev / peer_state_update proto"; grep -rn "^cdp_find_peer_exist_on_vdev\|^static inline bool cdp_find_peer_exist_on_vdev\|cdp_peer_state_update(" -A3 cmn/dp/inc/cdp_txrx_cmn.h cmn/dp/inc/cdp_txrx_peer_ops.h | head -20
-          grep -rn "static inline.*cdp_addba_requestprocess\|^int cdp_addba_requestprocess" -A6 cmn/dp/inc/*.h | head -12
+          fn '^QDF_STATUS lim_send_addba_response_frame\(' $L/lim/lim_send_management_frames.c 230
+          echo "##### decl + delete"; grep -rn "lim_add_ndi_peer_converged\|lim_ndp_delete_peers_by_addr_converged" cld --include=*.h --include=*.c | head; sed -n '175,215p' $L/nan/nan_datapath.c | nl -ba -v175
+          echo "##### wma mgmt rx NDI"; sed -n '3740,3775p;3895,3935p' cld/core/wma/src/wma_mgmt.c | cat -A | sed 's/\^I/\t/g;s/\$$//' | head -90
+          echo "##### lim action DA check"; grep -n "self_mac_addr\|da\b\|mac_hdr->da" $L/lim/lim_process_action_frame.c | sed -n '1,20p'; grep -n "lim_process_action_frame(mac\|lim_process_action_frame(" $L/lim/*.c | head
+          echo "##### peer stats api"; grep -rn "cdp_host_get_peer_stats\|static inline QDF_STATUS cdp_get_peer_stats\b\|^cdp_get_peer_stats" -A4 cmn/dp/inc/cdp_txrx_host_stats.h cmn/dp/inc/cdp_txrx_cmn.h | head -24
+          grep -n "^struct cdp_rx_stats {" -A3 cmn/dp/inc/cdp_txrx_stats_struct.h; grep -n "^struct cdp_peer_stats {" -A12 cmn/dp/inc/cdp_txrx_stats_struct.h
+          echo "##### lim_add_sta for NDI ht"; grep -n "NDI\|ndi" $L/lim/lim_assoc_utils.c | head -30
+          echo "##### tabs check"; sed -n '1791,1792p' $L/lim/lim_process_action_frame.c | od -c | head -4
