@@ -1,0 +1,31 @@
+Live Photo receive advertisement, missing from the published 0008.
+owly receive: mDNS TXT flags default 0x3f9, ReceiverModelName iPhone16,1 and the Apple
+ReceiverMediaCapabilities JSON, byte-identical to the Xiaomi 15 v1.9.0 prebuilt owly.
+Applies after 0003-0007 and 0008-owly-live-photo-capabilities-on-0007.
+
+diff --git a/crates/owly-cli/src/airdrop.rs b/crates/owly-cli/src/airdrop.rs
+index 9ee19a6..20eaf3c 100644
+--- a/crates/owly-cli/src/airdrop.rs
++++ b/crates/owly-cli/src/airdrop.rs
+@@ -207,7 +207,7 @@ pub struct ReceiveArgs {
+     reannounce: u64,
+     /// The TXT flags to announce (MDNS-4), decimal or 0x-prefixed hex,
+     /// to compare what Apple senders do with each (MDNS-5).
+-    #[arg(long, default_value = "0x089", value_parser = parse_flags)]
++    #[arg(long, default_value = "0x3f9", value_parser = parse_flags)]
+     flags: u32,
+ }
+ 
+@@ -990,7 +990,11 @@ async fn run_receiver(
+         .join("owly");
+     let identity = Identity::load_or_generate(&state)?;
+     let mut config = Config::new(name.clone());
+-    config.model_name = "Linux".into();
++    // Live Photo receive: iOS sends full .pvt bundles only to a receiver that advertises
++    // Iris/asset-bundle flags (0x3f9) and Apple media capabilities. Values match the
++    // Xiaomi 15 port's v1.9.0 prebuilt owly; they were never published in patch 0008.
++    config.model_name = "iPhone16,1".into();
++    config.media_capabilities = br#"{"Version":3,"Codecs":{"CodecSupport":{"VTCodecSupportDict":{"hvc1":{"VTIsHDRAllowedOnDevice":true,"VTPerProfileSupport":{"1":{"VTIsHardwareAccelerated":true,"VTMaxDecodeLevel":180},"2":{"VTIsHardwareAccelerated":true,"VTMaxDecodeLevel":180},"4":{"VTIsHardwareAccelerated":true,"VTMaxDecodeLevel":180}},"VTSupportedProfiles":[1,2,4]}},"VTIsHDRAllowedOnDevice":true},"hvc1":{"Profiles":{"VTIsHDRAllowedOnDevice":true,"VTPerProfileSupport":{"1":{"VTIsHardwareAccelerated":true,"VTMaxDecodeLevel":180},"2":{"VTIsHardwareAccelerated":true,"VTMaxDecodeLevel":180}},"VTSupportedProfiles":[1,2,4]}}},"ContainerFormats":{"public.heif-standard":{"HeifSubtypes":["public.avci","public.avif","public.heic","public.heics","public.heif"]}},"SupportsAdjustmentBaseResources":true,"Vendor":{"com.apple":{"AssetBundleFormatVersion":"1","LivePhotoFormatVersion":"1","OSVersion":[17,5,0]}}}"#.to_vec();
+     config.ask_timeout = Duration::from_secs(30);
+     let mut opts = Options::new(config, dir);
+     opts.post_accept_timeout = Some(Duration::from_secs(300));
