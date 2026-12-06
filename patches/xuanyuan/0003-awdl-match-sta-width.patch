@@ -1,0 +1,87 @@
+AWDL monitor vdev: match the STA width on a shared primary channel (Xiaomi 15 Ultra experiment).
+Applies after 0001 (which creates core/hdd/src/wlan_hdd_awdl.h).
+
+diff --git a/core/hdd/src/wlan_hdd_awdl.h b/core/hdd/src/wlan_hdd_awdl.h
+--- a/core/hdd/src/wlan_hdd_awdl.h
++++ b/core/hdd/src/wlan_hdd_awdl.h
+@@ -199,6 +199,61 @@
+ }
+ 
+ /* Called from __hdd_mon_open() after hdd_enable_monitor_mode() succeeds. */
++/*
++ * Xiaomi 15 Ultra experiment: when AWDL sits on the STA's primary channel, start
++ * the monitor vdev with the STA's width (capped at 80 MHz; the centre comes from
++ * hdd_select_cbmode) so firmware serves both with one channel configuration
++ * instead of switching 20 MHz <-> 80 MHz. Otherwise 20 MHz HT as before.
++ * Runtime switch: /sys/module/qca_cld3_peach_v2/parameters/awdl_match_sta_width
++ */
++static bool hdd_awdl_match_sta_width = true;
++module_param_named(awdl_match_sta_width, hdd_awdl_match_sta_width, bool, 0644);
++MODULE_PARM_DESC(awdl_match_sta_width,
++		 "AWDL on the STA primary channel uses the STA width, max 80 MHz (default Y)");
++
++static void hdd_awdl_pick_bw(struct hdd_adapter *mon, uint32_t freq,
++			     struct hdd_monitor_ctx *ctx)
++{
++	struct hdd_context *hdd_ctx = WLAN_HDD_GET_CTX(mon);
++	struct hdd_adapter *sta;
++	struct wlan_objmgr_vdev *vdev;
++	struct wlan_channel *chan;
++	enum phy_ch_width bw = CH_WIDTH_20MHZ;
++
++	if (READ_ONCE(hdd_awdl_match_sta_width) && hdd_ctx) {
++		sta = hdd_get_adapter(hdd_ctx, QDF_STA_MODE);
++		if (sta && hdd_cm_is_vdev_associated(sta->deflink)) {
++			vdev = hdd_objmgr_get_vdev_by_user(sta->deflink, WLAN_OSIF_ID);
++			if (vdev) {
++				chan = wlan_vdev_mlme_get_des_chan(vdev);
++				if (chan && chan->ch_freq == freq) {
++					switch (chan->ch_width) {
++					case CH_WIDTH_40MHZ:
++					case CH_WIDTH_80MHZ:
++						bw = chan->ch_width;
++						break;
++					case CH_WIDTH_160MHZ:
++					case CH_WIDTH_80P80MHZ:
++					case CH_WIDTH_320MHZ:
++						bw = CH_WIDTH_80MHZ;
++						break;
++					default:
++						break;
++					}
++				}
++				hdd_objmgr_put_vdev_by_user(vdev, WLAN_OSIF_ID);
++			}
++		}
++	}
++
++	ctx->bandwidth = bw;
++	ctx->phy_mode = hdd_cfg_xlate_to_csr_phy_mode(bw == CH_WIDTH_80MHZ ?
++						      eHDD_DOT11_MODE_11ax :
++						      eHDD_DOT11_MODE_11n);
++	pr_info("AWDL: monitor width %d on freq=%u (match_sta_width=%d)\n",
++		bw, freq, READ_ONCE(hdd_awdl_match_sta_width));
++}
++
+ static void hdd_awdl_on_mon_open(struct hdd_adapter *adapter)
+ {
+ 	struct hdd_monitor_ctx *ctx;
+@@ -216,8 +271,7 @@
+ 	ctx = WLAN_HDD_GET_MONITOR_CTX_PTR(adapter->deflink);
+ 	if (ctx) {
+ 		ctx->freq = freq;
+-		ctx->bandwidth = CH_WIDTH_20MHZ;
+-		ctx->phy_mode = hdd_cfg_xlate_to_csr_phy_mode(eHDD_DOT11_MODE_11n);
++		hdd_awdl_pick_bw(adapter, freq, ctx);
+ 		ret = wlan_hdd_set_mon_chan(adapter);
+ 		if (ret)
+ 			pr_err("AWDL: initial set_mon_chan freq=%u failed (%d)\n",
+@@ -459,7 +513,7 @@
+ 			ctx = WLAN_HDD_GET_MONITOR_CTX_PTR(mon->deflink);
+ 			if (ctx) {
+ 				ctx->freq = freq;
+-				ctx->bandwidth = CH_WIDTH_20MHZ;
++				hdd_awdl_pick_bw(mon, freq, ctx);
+ 				ret = wlan_hdd_set_mon_chan(mon);
+ 			}
+ 			osif_vdev_sync_trans_stop(sync);
