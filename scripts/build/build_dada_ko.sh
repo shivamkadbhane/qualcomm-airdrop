@@ -168,7 +168,6 @@ if [[ "${BUILD_AWDL:-1}" == "1" ]]; then
     "$REPO_ROOT/patches/dada/0002-qca-wifi-host-cmn-peach-awdl-mon-coexist-5.2.1.119O.patch"
   git -C "$AWDL_SRC/qcacld-3.0" apply "$REPO_ROOT/patches/0001-qcacld-3.0-sm8750-concurrent-awdl.patch"
   git -C "$AWDL_SRC/qca-wifi-host-cmn" apply "$REPO_ROOT/patches/dada/0002-qca-wifi-host-cmn-peach-awdl-mon-coexist-5.2.1.119O.patch"
-  git -C "$AWDL_SRC/qcacld-3.0" apply "$REPO_ROOT/patches/xuanyuan/0003-awdl-match-sta-width.patch"
   # Xiaomi 15 Ultra Global/EEA: Xiaomi's stock driver forces enable_edca_params=0 on
   # non-CN builds (get_hw_country_version != 0), overriding the vendor ini's CN-only
   # gEnableEdcaParams=1 (CWmin 2 / CWmax 3 / AIFS 2). This CLO build lacks that code, so do the same.
