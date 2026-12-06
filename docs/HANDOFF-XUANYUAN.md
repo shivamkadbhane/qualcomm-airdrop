@@ -1,0 +1,93 @@
+# Handoff: Xiaomi 15 Ultra (`xuanyuan`) AirDrop port
+
+Last updated 2026-12-06. Read this first in a new chat. Owner: `shivamkadbhane`.
+
+## Goal and status
+
+Native AirDrop (AWDL, `owly`) on a Xiaomi 15 Ultra, ported from the Xiaomi 15 (`dada`) fork, built from source.
+
+**Working on the phone:** iPhone ↔ Xiaomi photos both ways, videos, **Live Photos iPhone → Xiaomi** (arrive as Motion Photos). Xiaomi → iPhone Live Photo not yet tested.
+
+**Installed now:** `xuanyuan-airdrop-src-livephoto.zip` (SHA-256 `4013c3cf…`), built from fork commit `424d114`.
+
+## Device facts (from the phone, verified)
+
+| Item | Value |
+|---|---|
+| Device / ROM | `xuanyuan`, global EEA `OS4.0.8.0.XOAEUXM`, Android 17 system on Android 15 vendor |
+| Kernel | `6.6.118-android15-8-g0908354dac1b-ab16143355-4k` |
+| Root | KernelSU Next (NoMount metamodule) |
+| Stock Wi-Fi driver | `/vendor_dlkm/lib/modules/qca_cld3_peach_v2.ko`, host version `5.2.1.119O`, SHA-256 `d0772e452a880c22586c26684b9e14cda44f4b2acf2c35990bef06d4da252105` |
+| Xiaomi `hwid` | `project=4` (platform), `hwid_value=0x190000` → country `1` (not CN) |
+
+The stock driver's 584 imports match the Xiaomi 15 driver's, CRCs included, so the `dada` build ABI-matches this phone. The ABI is saved in `stock-artifacts/xuanyuan/stock_ko_abi.json`.
+
+## Repo and build
+
+- Fork chain: `Th0rgal/qualcomm-airdrop` (Razr 60 Ultra) → `DarkXonline/qualcomm-airdrop` (Xiaomi 15) → `shivamkadbhane/qualcomm-airdrop` (this).
+- Build: `.github/workflows/main.yml`, manual (`workflow_dispatch`), about 21–27 min. It builds the baseline and AWDL drivers, ABI-checks them against the Xiaomi 15 **and** the 15 Ultra stock driver, then builds `owly` and the app, and uploads the `airdrop-build` artifact with `SHA256SUMS.txt`.
+- **Claude's cloud workspace and the laptop VM can't reach** `git.codelinaro.org`, `android.googlesource.com` or the Actions artifact host. The flow is:
+  1. The user downloads the artifact into `D:\AirDropPort` on the laptop (connected folder).
+  2. Claude stages it and checks every file against the hashes printed in the run log.
+  3. Claude packages the module zip.
+- A googlesource download occasionally truncates (seen once). Rerunning the failed job fixed it.
+
+### Fork commits (2026-12-06)
+
+| Commit | What |
+|---|---|
+| `7cb1b33` | Workflow; xuanyuan stock ABI JSON; `build_owly.sh` pins omdrop-owl to `9d4b0fe` (Release 0.5.0) and applies 0007 (originally skipped) |
+| `93154d3` | `patches/0008-owly-live-photo-capabilities-on-0007.patch`: original 0008 conflicted with 0006/0007; rebased, two conflict hunks take 0008's side |
+| `9c8a8db` | AWDL driver: `enable_edca_params` forced to `false` (see EDCA below) |
+| `a784bbb` | `magisk-module/bin/region_check.sh`: read-only region/band snapshot |
+| `424d114` | `patches/0009-owly-live-photo-receive-advertisement.patch`: Live Photo advertisement missing from the published 0008 |
+
+### Module packaging (not in the repo yet — first open item)
+
+The zip is assembled by hand from the **v1.9.0 Xiaomi 15 release zip**:
+1. In `customize.sh` and `bin/airdropctl`: change the device check `dada` → `xuanyuan`, and the expected stock hash `592a1169…` → `d0772e45…`.
+2. Replace `qca_cld3_peach_v2-awdl.ko`, `bin/owly` and `xiaomi15-airdrop.apk` with the CI outputs.
+3. Add `bin/region_check.sh`.
+4. Update `module.prop` name/version.
+5. Regenerate `SHA256SUMS.txt` in the original file order, plus `bin/region_check.sh`.
+
+The v1.9.0 scripts are byte-identical to repo commit `d674f67` `magisk-module/`. The repo's `magisk-module/` still has the `dada` checks. The installer banner text in `customize.sh` still says Xiaomi 15 / OS3.0.307.0, and the author is Th0rgal.
+
+## Findings that matter
+
+- **EDCA:** the vendor ini sets `gEnableEdcaParams=1` (China-only: ECW 2/3, so CW 3–7, AIFS 2 for all ACs). The stock driver clears it on non-CN builds (`get_hw_country_version() != 0`). The CLO build lacked that, so it's patched in `build_dada_ko.sh`. Disassembly confirms `strb wzr, [x20,#0x3d0]`.
+- **6 GHz:** the stock driver restricts to 2.4 + 5 GHz only when `get_hw_version_platform() == 3`. This phone is 4, so nothing is needed. `region_check.sh` stock vs AWDL diff: country and band identical.
+- **`p2phc`** (Xiaomi P2P header compression, netfilter hooks) is absent from the CLO build. No regulatory effect.
+- **Live Photos:** iOS sends `.pvt` bundles only if the receiver advertises mDNS flags `0x3f9`, `ReceiverModelName iPhone16,1` and Apple `ReceiverMediaCapabilities` JSON. These were in the author's prebuilt owly but not in any patch; 0009 copies them byte-for-byte.
+- **Tests:** `cargo test -p owly-airdrop` passes 84 + 5. The loopback tests need unprivileged user namespaces, unavailable in Claude's sandbox.
+
+## Wi-Fi concurrency (root cause of most field issues)
+
+The driver logs `policy_mgr_update_connection_info: can't find vdev_id 3 in pm_conc_connection_list` on every AWDL start. The AWDL monitor vdev isn't registered with the concurrency manager, so no DBS split happens, and STA and AWDL fight over one radio when their channels differ.
+
+Measured on the phone (iPhone on 5 GHz home Wi-Fi):
+
+| Xiaomi Wi-Fi | AWDL ch | Result |
+|---|---|---|
+| 5 GHz ch 149 (80 MHz) | 44 / 149 | Android drops and reconnects Wi-Fi within 15–35 s |
+| 5 GHz ch 149 | 6 | Wi-Fi stable; ≈150–160 KB/s; visibility intermittent |
+| disconnected | 6 | ≈100 KB/s |
+| **disconnected** | **149** | **≈640 KB/s**, visible — best |
+| 2.4 GHz (ch 8) | 149 | New Wi-Fi connections can't finish the WPA handshake (no `EAPOL-1` until AWDL stops); phone invisible |
+
+Router: Huawei HG8145V5 (Time). It had "HUAWEI WIFI 2G" also as SSID index 2 on the 5 GHz radio. That was disabled for a test, then **restored**. AWDL channel was **149** at last check; the user may have switched back to 6.
+
+## Open items (user's priority order)
+
+1. **Credits.** Module author `shivamkadbhane`, crediting Th0rgal (Razr / upstream) and DarkXonline (Xiaomi 15). Fix `module.prop`, the `customize.sh` banner (device and target text), and **rewrite `README.md` for the 15 Ultra fork** (device table, build-from-source flow, findings above, known limitations, credits). Move the module edits into the repo's `magisk-module/`.
+2. **Notification shows the old name** ("Xiaomi 15") after renaming to "Xiaomi 15 Ultra" in the app. `airdropctl status` shows the new name, so it's app-side.
+3. **About 30 s progress lag on receive.** `airdropd.log`: "receive preparing" → "receive done" is ~30 s even for small JPEGs, while the iPhone shows "sent" much sooner. Trace in owly (0007 progress / post-upload wait) and `airdropd`.
+4. **Fast mode (user spec):** while AirDrop is on, **check whether roaming is on**. If roaming, don't switch, or ask first. Otherwise, **disconnect Wi-Fi, make sure mobile data is on, and use AWDL ch 149**; restore Wi-Fi and the previous channel when AirDrop turns off.
+5. Later, a big job: register the AWDL vdev with `policy_mgr` / DBS, and match the STA channel width on 149. Speed roadmap per `docs/NOTES.md` (capability advertisement, follow peer channel schedule, NDI data path).
+
+## Working rules with this user
+
+- Direct, decisive answers; one next step at a time; give complete steps when asked; don't pile on tests.
+- Never claim something ran or works without evidence; verify artifacts against the build-log hashes before packaging.
+- The driver is RAM-only (reboot restores stock), and nothing is written to partitions. Keep OTA updates paused; after any OTA, recheck the stock driver hash and ABI.
+- The user was given a read-only backup command (persist/modem partitions, `WifiConfigStore.xml`). It's not confirmed done. Those files must never be uploaded.
