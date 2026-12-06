@@ -6,9 +6,9 @@ Last updated 2026-12-06. Read this first in a new chat. Owner: `shivamkadbhane`.
 
 Native AirDrop (AWDL, `owly`) on a Xiaomi 15 Ultra, ported from the Xiaomi 15 (`dada`) fork, built from source.
 
-**Working on the phone:** iPhone ↔ Xiaomi photos both ways, videos, **Live Photos iPhone → Xiaomi** (arrive as Motion Photos). Xiaomi → iPhone Live Photo not yet tested.
+**Working on the phone:** iPhone ↔ Xiaomi photos both ways, videos, **Live Photos iPhone → Xiaomi** (arrive as Motion Photos), **Fast mode** (verified ≈620–635 KB/s), the notification name and the credits. Xiaomi → iPhone Live Photo not yet tested.
 
-**Installed now:** `xuanyuan-airdrop-src-livephoto.zip` (SHA-256 `4013c3cf…`), built from fork commit `424d114`.
+**Installed now:** `xuanyuan-airdrop-v2.0.0.zip` (SHA-256 `209b379b…`), CI-packaged from fork commit `dc72528` ([run 47619037306](https://github.com/shivamkadbhane/qualcomm-airdrop/actions/runs/47619037306)). The CI now builds the flashable zip itself, so the hand-packaging section below is historical.
 
 ## Device facts (from the phone, verified)
 
@@ -76,6 +76,20 @@ Measured on the phone (iPhone on 5 GHz home Wi-Fi):
 | 2.4 GHz (ch 8) | 149 | New Wi-Fi connections can't finish the WPA handshake (no `EAPOL-1` until AWDL stops); phone invisible |
 
 Router: Huawei HG8145V5 (Time). It had "HUAWEI WIFI 2G" also as SSID index 2 on the 5 GHz radio. That was disabled for a test, then **restored**. AWDL channel was **149** at last check; the user may have switched back to 6.
+
+## Results after v2.0.0 (2026-12-06, measured on the phone)
+
+- **Only ch 149 is reliable and fast**, whether the iPhone's Wi-Fi is on 2.4 or 5 GHz (the user tried all combinations). Fast mode: 2 min 36–40 s for the 99 MB test video.
+- **ch 44:** the Xiaomi sees the iPhone, but the iPhone never sees the Xiaomi (iPhones here rarely listen on 44). Proposed: drop 44 from the app's channel picker.
+- **ch 6:** visibility is intermittent even with the Xiaomi's Wi-Fi off; it sometimes works at 100–160 KB/s.
+- **"Incorrect Wi-Fi password" notifications** with AWDL on ch 149 and the STA on 5 GHz ch 149 (80 MHz, centre 5775) are false alarms. The router's EAPOL-1 is missed while the radio serves AWDL (20 MHz), and Android reports a handshake timeout as a wrong password.
+
+## Next step: decision and analysis (2026-12-06)
+
+The user asked for the owly "follow the iPhone's channel schedule" change. Claude recommended **against doing it first**:
+- Runtime channel change is `awdl_freq` → `wlan_hdd_set_mon_chan`, a full monitor vdev restart via WMI. Its latency isn't measured, but it's likely ≫ the 16 TU AWDL slot, so only a slow rotation is feasible. That would give small discovery gains, no speed gain, and doesn't fix Wi-Fi coexistence.
+- **Recommended instead: the "80 MHz SCC" driver experiment.** When AWDL's frequency matches the STA's primary channel, start the monitor vdev with the STA's bandwidth and centre (e.g. 149 / 80 MHz / centre 5775) instead of the hard-coded `CH_WIDTH_20MHZ` (patch 0001, `hdd_awdl_on_mon_start` and `hdd_awdl_freq_set`). Goal: ch 149 AWDL with 5 GHz Wi-Fi staying connected. Pass: the STA stays associated through a 99 MB transfer with no EAPOL failures. Risk: kernel crash → reboot to stock; nothing persistent.
+- Speed beyond ~1 MB/s needs the NDI/firmware data path (Block-Ack/A-MPDU). Double-digit MB/s is not reachable with this design.
 
 ## Open items (user's priority order)
 
