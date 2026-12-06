@@ -91,6 +91,15 @@ The user asked for the owly "follow the iPhone's channel schedule" change. Claud
 - **Recommended instead: the "80 MHz SCC" driver experiment.** When AWDL's frequency matches the STA's primary channel, start the monitor vdev with the STA's bandwidth and centre (e.g. 149 / 80 MHz / centre 5775) instead of the hard-coded `CH_WIDTH_20MHZ` (patch 0001, `hdd_awdl_on_mon_start` and `hdd_awdl_freq_set`). Goal: ch 149 AWDL with 5 GHz Wi-Fi staying connected. Pass: the STA stays associated through a 99 MB transfer with no EAPOL failures. Risk: kernel crash → reboot to stock; nothing persistent.
 - Speed beyond ~1 MB/s needs the NDI/firmware data path (Block-Ack/A-MPDU). Double-digit MB/s is not reachable with this design.
 
+## 80 MHz SCC experiment: result (2026-12-06), reverted
+
+Patch `patches/xuanyuan/0003-awdl-match-sta-width.patch` (commit 8ec0d2a, build run 47627275129, zip `xuanyuan-airdrop-v2.1.0-exp80.zip`), reverted after testing.
+- The mechanism worked: with the STA associated on 5745 (router HG8145V5, VHT 80 MHz, max Tx 866 Mbps), dmesg showed `AWDL: monitor width 2 on freq=5745`.
+- **Wi-Fi still dropped at 80 MHz.** The STA was stuck at `ASSOCIATED` (EAPOL handshake failing, the "incorrect password" alert) and then went `DISCONNECTED`. With AWDL idle at 20 MHz, the STA stayed `COMPLETED` for 30 s. So the drops follow AWDL activity, not the width mismatch.
+- Speed unchanged: the 99 MB video (size to be confirmed) took 2:45 (≈600 KB/s), the same as Fast mode.
+- Likely cause (unverified): `policy_mgr` doesn't know the monitor vdev, so firmware time-slices STA and AWDL even on an identical channel, and AWDL traffic starves the STA's EAPOL. The fix is item 5 below (register AWDL with `policy_mgr`).
+- Gotcha: `awdl_freq` must be re-written after the STA associates for the width check to see it; the kill switch `awdl_match_sta_width=N` persists until reboot.
+
 ## Open items (user's priority order)
 
 1. **Credits.** Module author `shivamkadbhane`, crediting Th0rgal (Razr / upstream) and DarkXonline (Xiaomi 15). Fix `module.prop`, the `customize.sh` banner (device and target text), and **rewrite `README.md` for the 15 Ultra fork** (device table, build-from-source flow, findings above, known limitations, credits). Move the module edits into the repo's `magisk-module/`.
