@@ -14,9 +14,10 @@ jobs:
           git -C cmn checkout -q f0811a2862df2ccc098f8b6124d27a7bc502fb7b
       - name: Probe
         run: |
+          set +e
           fn() { # print a C function/struct body starting at the first match
             f=$(grep -rln --include='*.[ch]' -E "$1" $2 | head -${4:-1})
-            for x in $f; do echo "=== $x :: $1"; awk -v re="$1" -v n="${3:-60}" '$0~re{p=1} p{print NR": "$0; if(++c>=n) exit}' "$x"; done
+            for x in $f; do echo "=== $x :: $1"; RE="$1" N="${3:-60}" awk 'BEGIN{re=ENVIRON["RE"];n=ENVIRON["N"]} $0~re{p=1} p{print NR": "$0; if(++c>=n) exit}' "$x"; done
           }
           fn '^QDF_STATUS wma_create_peer\(' cld/core/wma 12
           fn '^(QDF_STATUS|void|int) wma_remove_peer\(' cld/core/wma 8
