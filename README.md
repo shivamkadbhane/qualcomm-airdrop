@@ -33,6 +33,8 @@ For the Xiaomi 15 (`dada`) and Razr 60 Ultra, use the upstream repos above.
 | **Patch 0008 rebased** ([`0008-…-on-0007`](patches/0008-owly-live-photo-capabilities-on-0007.patch)) | The original conflicted with patches 0006/0007 |
 | **Patch 0009** ([Live Photo advertisement](patches/0009-owly-live-photo-receive-advertisement.patch)) | iPhones only send real Live Photos to a receiver that advertises support. Those values were in the Xiaomi 15 prebuilt binary but never published as a patch |
 | `owly` source pinned to omdrop-owl Release 0.5.0 | Reproducible builds instead of "latest upstream" |
+| **Fast mode** | Works around the Wi-Fi/AWDL radio sharing on this phone (see below) |
+| Notification uses your device name | It was hard-coded to "Xiaomi 15" |
 | [`bin/region_check.sh`](magisk-module/bin/region_check.sh) | Read-only snapshot to compare Wi-Fi country and band support between the stock and AWDL drivers |
 
 Region check on this phone: the stock driver's other Xiaomi-specific gate (6 GHz off on hardware variant 3) doesn't apply (this phone is variant 4). The stock vs AWDL snapshot shows identical country code and band support.
@@ -68,7 +70,9 @@ The AWDL interface isn't registered with Qualcomm's concurrency manager, so the 
 | Connected, 2.4 GHz | 149 | ❌ Wi-Fi can't complete new connections; phone invisible |
 | **Not connected** | **149** | **≈640 KB/s**, best result |
 
-So: **channel 6** if you want to stay on Wi-Fi, or **channel 149 with Wi-Fi disconnected** (mobile data on) for big transfers.
+So: **channel 6** if you want to stay on Wi-Fi, or **channel 149 with Wi-Fi off** (mobile data on) for big transfers.
+
+**Fast mode** (app setting, or `airdropctl set-config --fast-mode 1`) does the second one automatically. While AirDrop is on, it uses channel 149, switches Wi-Fi off and mobile data on. When AirDrop turns off, Wi-Fi and mobile data go back to how they were, including after a reboot mid-session. If any SIM reports roaming, Fast mode stays out of the way: Wi-Fi stays on, it uses channel 6, and the app shows a note.
 
 Speed is also capped by the design: received frames come in through a monitor interface, so there's no Block-Ack/A-MPDU, plus a userspace data path and a fixed channel. See [`docs/NOTES.md`](docs/NOTES.md).
 

@@ -88,6 +88,9 @@ data class AirDropState(
     val autoStart: Boolean = false,
     val loadAtBoot: Boolean = false,
     val restoreOnOff: Boolean = false,
+    val fastMode: Boolean = false,
+    /** off | active | roaming (Fast mode paused while roaming). */
+    val fastState: String = "off",
     val speedProfile: String = "max",
     val pendingRequest: String = "",
     val lastError: String = "",
@@ -245,6 +248,7 @@ object AirDropController {
         speedProfile: String = "max",
         autoStart: Boolean,
         restoreOnOff: Boolean = false,
+        fastMode: Boolean = false,
         context: Context? = null,
     ): AirDropState {
         val cmd = buildString {
@@ -255,6 +259,7 @@ object AirDropController {
             append(" --speed ").append(shellQuote(speedProfile))
             append(" --auto-start ").append(if (autoStart) "1" else "0")
             append(" --restore-on-off ").append(if (restoreOnOff) "1" else "0")
+            append(" --fast-mode ").append(if (fastMode) "1" else "0")
         }
         val res = runCtl(cmd, timeoutMs = 120_000L)
         context?.let { requestTileSync(it) }
@@ -521,6 +526,8 @@ object AirDropController {
             autoStart = obj.optBoolean("auto_start", false),
             loadAtBoot = obj.optBoolean("load_at_boot", false),
             restoreOnOff = obj.optBoolean("restore_on_off", false),
+            fastMode = obj.optBoolean("fast_mode", false),
+            fastState = obj.optString("fast_state", "off"),
             speedProfile = obj.optString("speed_profile", "max"),
             pendingRequest = obj.optString("pending_request", ""),
             lastError = obj.optString("last_error", ""),

@@ -80,9 +80,9 @@ Router: Huawei HG8145V5 (Time). It had "HUAWEI WIFI 2G" also as SSID index 2 on 
 ## Open items (user's priority order)
 
 1. **Credits.** Module author `shivamkadbhane`, crediting Th0rgal (Razr / upstream) and DarkXonline (Xiaomi 15). Fix `module.prop`, the `customize.sh` banner (device and target text), and **rewrite `README.md` for the 15 Ultra fork** (device table, build-from-source flow, findings above, known limitations, credits). Move the module edits into the repo's `magisk-module/`.
-2. **Notification shows the old name** ("Xiaomi 15") after renaming to "Xiaomi 15 Ultra" in the app. `airdropctl status` shows the new name, so it's app-side.
-3. **About 30 s progress lag on receive.** `airdropd.log`: "receive preparing" → "receive done" is ~30 s even for small JPEGs, while the iPhone shows "sent" much sooner. Trace in owly (0007 progress / post-upload wait) and `airdropd`.
-4. **Fast mode (user spec):** while AirDrop is on, **check whether roaming is on**. If roaming, don't switch, or ask first. Otherwise, **disconnect Wi-Fi, make sure mobile data is on, and use AWDL ch 149**; restore Wi-Fi and the previous channel when AirDrop turns off.
+2. ~~**Notification shows the old name**~~ Fixed in `e297957` (it was hard-coded in `AirDropWakeService`). Was: ("Xiaomi 15") after renaming to "Xiaomi 15 Ultra" in the app. `airdropctl status` shows the new name, so it's app-side.
+3. **About 30 s "lag": not a bug.** Measured 2.58 MB in 30 s and 3.45 MB in 27 s, which is channel-6 throughput; owly writes `done` at the last byte, and airdropd polls every 0.25 s. iOS shows "Sent" once its socket buffer has taken the data. Still open: check whether the Xiaomi progress ring moves during a transfer. Original note: `airdropd.log`: "receive preparing" → "receive done" is ~30 s even for small JPEGs, while the iPhone shows "sent" much sooner. Trace in owly (0007 progress / post-upload wait) and `airdropd`.
+4. **Fast mode: implemented** (`airdropctl` `--fast-mode`, `service.sh` boot restore, app switch and note). Roaming = any `true` in `getprop gsm.operator.isroaming`. The phone test proved AWDL keeps working with Wi-Fi switched off. `cmd wifi` writing to a file fails with `Failed transaction`; pipe it through `grep` or `cat` instead. User spec: while AirDrop is on, **check whether roaming is on**. If roaming, don't switch, or ask first. Otherwise, **disconnect Wi-Fi, make sure mobile data is on, and use AWDL ch 149**; restore Wi-Fi and the previous channel when AirDrop turns off.
 5. Later, a big job: register the AWDL vdev with `policy_mgr` / DBS, and match the STA channel width on 149. Speed roadmap per `docs/NOTES.md` (capability advertisement, follow peer channel schedule, NDI data path).
 
 ## Working rules with this user
@@ -90,4 +90,4 @@ Router: Huawei HG8145V5 (Time). It had "HUAWEI WIFI 2G" also as SSID index 2 on 
 - Direct, decisive answers; one next step at a time; give complete steps when asked; don't pile on tests.
 - Never claim something ran or works without evidence; verify artifacts against the build-log hashes before packaging.
 - The driver is RAM-only (reboot restores stock), and nothing is written to partitions. Keep OTA updates paused; after any OTA, recheck the stock driver hash and ABI.
-- The user was given a read-only backup command (persist/modem partitions, `WifiConfigStore.xml`). It's not confirmed done. Those files must never be uploaded.
+- Backup **done and verified** (2026-12-06): `D:\backup_pre_airdrop.zip` on the laptop has persist, modemst1/2, fsg, fsc, `WifiConfigStore.xml`, `SHA256SUMS.txt`, `dada_collect.tar.gz` (boot/init_boot/vendor_boot images) and the `mca_hwid` files. Never upload these.
