@@ -23,7 +23,7 @@ fi
 
 print_help() {
   cat <<'EOF'
-airdropctl — Xiaomi 15 (dada) Native AirDrop CLI (root)
+airdropctl — Xiaomi 15 Ultra (xuanyuan) Native AirDrop CLI (root)
 
 Usage:
   airdropctl status                  Print live JSON status
@@ -103,15 +103,15 @@ PEER_NAMES_FILE="$RUN_DIR/peer_names.tsv"
 KO_PATH="$MODDIR/qca_cld3_peach_v2-awdl.ko"
 OWLY_BIN="$MODDIR/bin/owly"
 
-# Stock driver this build was ABI-verified against (xiaomi.eu OS3.0.307.0.WOCCNXM).
+# Stock driver this build was ABI-verified against (Xiaomi 15 Ultra OS4.0.8.0.XOAEUXM).
 STOCK_KO="/vendor_dlkm/lib/modules/qca_cld3_peach_v2.ko"
-STOCK_KO_SHA256="592a1169bbfd6103b40e0887a5786748b386b46ac03f929bd861cf3eab73f325"
+STOCK_KO_SHA256="d0772e452a880c22586c26684b9e14cda44f4b2acf2c35990bef06d4da252105"
 REQUIRED_MODS="cfg80211 cnss_prealloc qcom_iommu_util ipam sched_walt qcom_va_minidump cnss_nl cnss_utils cnss2 rproc_qcom_common qmi_helpers"
 LOAD_MARKER="$CFG_DIR/.load_pending"
 LOAD_LOG="$RUN_DIR/load.log"
 
 # Defaults
-DEVICE_NAME="Xiaomi 15"
+DEVICE_NAME="Xiaomi 15 Ultra"
 DOWNLOAD_DIR="/sdcard/Download/AirDrop"
 RECEIVE_MODE="off"
 PREFERRED_MODE="ask"
@@ -252,8 +252,8 @@ expected_ko_sha() {
 # All checks run BEFORE the stock driver is touched. Any failure = nothing changes.
 preflight() {
   dev="$(getprop ro.product.device 2>/dev/null)"
-  if [ "$dev" != "dada" ]; then
-    set_error "Wrong device '$dev' (this build is only for Xiaomi 15 / dada)"; return 1
+  if [ "$dev" != "xuanyuan" ]; then
+    set_error "Wrong device '$dev' (this build is only for Xiaomi 15 Ultra / xuanyuan)"; return 1
   fi
   if ! grep -q '^Linux version 6\.6\.118' /proc/version 2>/dev/null; then
     set_error "Kernel is not 6.6.118 ($(cut -d' ' -f3 /proc/version 2>/dev/null))"; return 1
@@ -270,7 +270,7 @@ preflight() {
     set_error "Stock driver $STOCK_KO not found"; return 1
   fi
   if [ "$(sha256_of "$STOCK_KO")" != "$STOCK_KO_SHA256" ]; then
-    set_error "Stock Wi-Fi driver differs from OS3.0.307.0 (ROM updated?). Refusing to swap drivers."; return 1
+    set_error "Stock Wi-Fi driver differs from OS4.0.8.0.XOAEUXM (ROM updated?). Refusing to swap drivers."; return 1
   fi
   for m in $REQUIRED_MODS; do
     if [ ! -d "/sys/module/$m" ]; then

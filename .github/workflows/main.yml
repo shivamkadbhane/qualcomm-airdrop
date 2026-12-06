@@ -38,5 +38,18 @@ jobs:
         run: |
           mkdir -p out && cp "$WORK_DIR"/out/*.ko "$WORK_DIR"/out/*.json "$DIST_DIR"/* out/
           cd out && sha256sum * | tee SHA256SUMS.txt
+      - name: Package flashable module zip
+        run: |
+          M="$RUNNER_TEMP/module"; rm -rf "$M"; cp -a magisk-module "$M"
+          cp out/qca_cld3_peach_v2-awdl.ko "$M/"
+          cp out/owly-aarch64-musl "$M/bin/owly"
+          cp out/xiaomi15-airdrop.apk "$M/"
+          cd "$M"
+          for f in qca_cld3_peach_v2-awdl.ko bin/owly bin/airdropctl bin/airdropd bin/region_check.sh \
+                   xiaomi15-airdrop.apk customize.sh service.sh uninstall.sh sepolicy.rule module.prop; do
+            sha256sum "$f"
+          done > SHA256SUMS.txt
+          zip -qr -X "$GITHUB_WORKSPACE/out/xuanyuan-airdrop.zip" .
+          cd "$GITHUB_WORKSPACE/out" && sha256sum xuanyuan-airdrop.zip | tee -a SHA256SUMS.txt
       - uses: actions/upload-artifact@v4
         with: { name: airdrop-build, path: out/ }

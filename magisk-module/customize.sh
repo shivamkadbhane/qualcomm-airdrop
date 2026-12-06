@@ -1,19 +1,21 @@
 #!/system/bin/sh
-# KernelSU / Magisk module installer - Xiaomi 15 (dada) Native AirDrop (hardened, RAM-only)
+# KernelSU / Magisk module installer - Xiaomi 15 Ultra (xuanyuan) Native AirDrop (RAM-only)
 SKIPUNZIP=0
 
 STOCK_KO="/vendor_dlkm/lib/modules/qca_cld3_peach_v2.ko"
-STOCK_KO_SHA256="592a1169bbfd6103b40e0887a5786748b386b46ac03f929bd861cf3eab73f325"
+STOCK_KO_SHA256="d0772e452a880c22586c26684b9e14cda44f4b2acf2c35990bef06d4da252105"
 
 ui_print "*************************************************"
-ui_print " Xiaomi 15 (dada) - Native AirDrop (AWDL / owly)"
-ui_print " Target: OS3.0.307.0.WOCCNXM / kernel 6.6.118"
+ui_print " Xiaomi 15 Ultra (xuanyuan) - Native AirDrop"
+ui_print " Port by shivamkadbhane"
+ui_print " Based on DarkXonline (Xiaomi 15) and Th0rgal"
+ui_print " Target: OS4.0.8.0.XOAEUXM / kernel 6.6.118"
 ui_print " RAM-only: zero /vendor or /boot edits"
 ui_print "*************************************************"
 
 DEV="$(getprop ro.product.device 2>/dev/null)"
-if [ "$DEV" != "dada" ]; then
-  abort "! This module is only for Xiaomi 15 (dada). Detected: '$DEV'"
+if [ "$DEV" != "xuanyuan" ]; then
+  abort "! This module is only for Xiaomi 15 Ultra (xuanyuan). Detected: '$DEV'"
 fi
 
 KVER="$(cut -d' ' -f3 /proc/version 2>/dev/null)"
@@ -27,9 +29,9 @@ if [ ! -f "$STOCK_KO" ]; then
   abort "! Stock Wi-Fi driver not found at $STOCK_KO"
 fi
 if [ "$(sha256sum "$STOCK_KO" | cut -d' ' -f1)" != "$STOCK_KO_SHA256" ]; then
-  abort "! Stock Wi-Fi driver differs from OS3.0.307.0.WOCCNXM - this build would not match. Aborting."
+  abort "! Stock Wi-Fi driver differs from OS4.0.8.0.XOAEUXM - this build would not match. Aborting."
 fi
-ui_print "- Stock Wi-Fi driver matches OS3.0.307.0 (ABI-verified)"
+ui_print "- Stock Wi-Fi driver matches OS4.0.8.0.XOAEUXM (ABI-verified)"
 
 for f in qca_cld3_peach_v2-awdl.ko bin/owly bin/airdropctl bin/airdropd SHA256SUMS.txt; do
   [ -f "$MODPATH/$f" ] || abort "! Missing $f in module zip"

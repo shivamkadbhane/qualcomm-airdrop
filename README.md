@@ -1,119 +1,106 @@
-# qualcomm-airdrop (Xiaomi 15 `dada` Port)
+# qualcomm-airdrop: Xiaomi 15 Ultra (`xuanyuan`) port
 
-**Native Apple AirDrop (AWDL) on rooted Qualcomm Android phones — stock Wi-Fi firmware, zero `/boot` or `/vendor` modifications, SELinux Enforcing, regular Wi-Fi stays connected.**
+**Native Apple AirDrop (AWDL) on a rooted Xiaomi 15 Ultra.** Stock Wi-Fi firmware, no `/boot` or `/vendor` changes, and the patched Wi-Fi driver lives in RAM only: a reboot always restores stock Wi-Fi.
 
-This fork extends [`Th0rgal/qualcomm-airdrop`](https://github.com/Th0rgal/qualcomm-airdrop) with a hardened **Xiaomi 15 (`dada`)** port featuring **HyperOS Super Island**, **bidirectional Apple Live Photo ↔ Xiaomi Motion Photo conversion (with audio)**, **Transfer History**, and **Mi Share-style transfer cancellation**.
-
-![iPhone discovering Xiaomi 15 over native AirDrop](docs/assets/xiaomi15-airdrop-demo.jpg)
+Port by [`shivamkadbhane`](https://github.com/shivamkadbhane), built on [`DarkXonline/qualcomm-airdrop`](https://github.com/DarkXonline/qualcomm-airdrop) (Xiaomi 15 `dada` port), which builds on [`Th0rgal/qualcomm-airdrop`](https://github.com/Th0rgal/qualcomm-airdrop) (the original Motorola Razr 60 Ultra project).
 
 ---
 
-## Supported Devices
+## Supported device
 
-| Device | SoC / Wi-Fi Chip | OS / Kernel | Status | Notes |
-|---|---|---|---|---|
-| **Xiaomi 15** (`dada`) | SM8750 / WCN7851 (`peach_v2`, `5.2.1.119O`) | HyperOS 3 (`xiaomi.eu OS3.0.307.0.WOCCNXM`, `6.6.118`) | ✅ Working | [Prebuilt v1.9.0 release](../../releases) — HyperOS Super Island, Live↔Motion Photos, Cancel |
-| **Motorola Razr 60 Ultra** (`leap_geuw`) | SM8750 / WCN7851 (`peach_v2`, `5.2.1.114E`) | Android 15 (`6.6.46`) | ✅ Working | Upstream [`Th0rgal/qualcomm-airdrop`](https://github.com/Th0rgal/qualcomm-airdrop) (`v1.0.0`) |
-| *Your Qualcomm phone* | *WCN6855 / WCN7850 / WCN7851 (`qcacld-3.0`)* | *Android 13–16* | 🧪 Untested | Run Gate 0 below & adapt patches |
+| Device | SoC / Wi-Fi | ROM / kernel | Status |
+|---|---|---|---|
+| **Xiaomi 15 Ultra** (`xuanyuan`) | SM8750 / WCN7851 (`peach_v2`, `5.2.1.119O`) | HyperOS global EEA `OS4.0.8.0.XOAEUXM`, kernel `6.6.118-android15-8` | ✅ Working |
 
----
+The module only installs and runs on that exact stock Wi-Fi driver (SHA-256 `d0772e45…`). After an OTA it refuses to load until it's re-verified against the new driver.
 
-## Xiaomi 15 (`dada`) Highlights
+For the Xiaomi 15 (`dada`) and Razr 60 Ultra, use the upstream repos above.
 
-- **Hardened RAM-only kernel swap:** Loads `qca_cld3_peach_v2-awdl.ko` strictly in RAM from `/data/adb/modules/xiaomi15-airdrop/` with strict preflight verification (device, kernel, stock `.ko` SHA-256, required modules, SoftAP check), opt-in boot loading, boot-loop guard, and automatic rollback to the stock Xiaomi driver on failure.
-- **Native HyperOS Super Island (`miui.focus.param` v3):** Live Accept/Decline prompts, real-time transfer progress rings, and a **Mi Share-style circular progress-ring `X` cancel button** for both sending and receiving.
-- **Bidirectional Live Photo ↔ Motion Photo (with audio):**
-  - **iPhone / iPad → Xiaomi 15:** Advertises Apple Live Photo capabilities (`flags 0x3f9`, `SupportsIris`, `SupportsAssetBundle`, `PFMediaCapabilities`), receives full `.pvt` Live Photo bundles, transcodes QuickTime `lpcm` audio to AAC LC, preserves HEVC B-frames, and saves Xiaomi Gallery-compatible `MVIMG_*.jpg` Motion Photos.
-  - **Xiaomi 15 → iPhone / iPad:** Splits `MVIMG_*.jpg` Motion Photos into `.pvt` bundles with Apple `MakerNote` UUIDs, QuickTime `.MOV` (`mebx` `still-image-time` + native Apple QuickTime v2 `lpcm` audio), and `metadata.plist` — with both a global Settings toggle and a per-share **Send as Live Photo** checkbox.
-- **Transfer History & Active Cancel:** Persistent history screen with thumbnails (via MediaStore ownership handoff, no broad storage permissions), open/folder actions, and a one-tap Cancel button on in-flight transfers.
-- **Live Speed Profiles:** Switch between `max` (HT MCS7 65 Mbps + A-MSDU), `fast` (HT MCS4 39 Mbps + A-MSDU), and `compatible` (OFDM 6 Mbps) on the fly.
+## What works
 
-See [`CHANGELOG.md`](CHANGELOG.md) for the full `v1.1.0` → `v1.9.0` revision history.
+- **iPhone ↔ Xiaomi** photos, videos and files, both directions.
+- **iPhone → Xiaomi Live Photos**, saved as Xiaomi Gallery Motion Photos (`MVIMG_*.jpg`).
+- **Xiaomi → iPhone:** Motion Photos can be sent as Live Photos (app setting); not yet verified on this phone.
+- From the Xiaomi 15 port: HyperOS Super Island prompts and progress, transfer history, cancel, Quick Settings tile, root CLI (`airdropctl`).
 
----
+## What's different from the Xiaomi 15 port
 
-## Install (Xiaomi 15 `dada` — `xiaomi.eu OS3.0.307.0.WOCCNXM`, Kernel `6.6.118`)
+| Change | Why |
+|---|---|
+| **Built from source in GitHub Actions** ([workflow](.github/workflows/main.yml)) | Every binary (driver, `owly`, app) is built from this repo, with checksums in the build log |
+| ABI check against the **15 Ultra's own stock driver** ([`stock-artifacts/xuanyuan/`](stock-artifacts/xuanyuan/)) | The build fails if the driver wouldn't match this phone's kernel ABI |
+| **EDCA override off** (in [`build_dada_ko.sh`](scripts/build/build_dada_ko.sh)) | The vendor Wi-Fi config enables China-only EDCA timings. Xiaomi's stock driver switches them off on Global builds; the source-built driver didn't, so it now does the same |
+| **Patch 0008 rebased** ([`0008-…-on-0007`](patches/0008-owly-live-photo-capabilities-on-0007.patch)) | The original conflicted with patches 0006/0007 |
+| **Patch 0009** ([Live Photo advertisement](patches/0009-owly-live-photo-receive-advertisement.patch)) | iPhones only send real Live Photos to a receiver that advertises support. Those values were in the Xiaomi 15 prebuilt binary but never published as a patch |
+| `owly` source pinned to omdrop-owl Release 0.5.0 | Reproducible builds instead of "latest upstream" |
+| [`bin/region_check.sh`](magisk-module/bin/region_check.sh) | Read-only snapshot to compare Wi-Fi country and band support between the stock and AWDL drivers |
 
-> **Important:** The prebuilt `qca_cld3_peach_v2-awdl.ko` is ABI-matched specifically to `xiaomi.eu OS3.0.307.0.WOCCNXM` + kernel `6.6.118`. `airdropctl` verifies the stock driver SHA-256 before swapping and will refuse to load if your ROM/kernel differs.
+Region check on this phone: the stock driver's other Xiaomi-specific gate (6 GHz off on hardware variant 3) doesn't apply (this phone is variant 4). The stock vs AWDL snapshot shows identical country code and band support.
 
-1. Download `xiaomi15-dada-airdrop-v1.9.0-OS3.0.307.0-k6.6.118.zip` (and optionally `xiaomi15-airdrop-v1.9.0.apk`) from [Releases](../../releases) and verify `SHA256SUMS.txt`.
-2. Flash the zip in **KernelSU** or **Magisk** and reboot.
-3. Install the companion APK (also bundled inside the module zip), grant **Superuser**, **Notifications**, and **Nearby Devices** permissions.
-4. *(Optional, for Super Island)* Ensure Focus Notifications / Super Island is allowed for the app if restricted by HyperOS region rules.
-5. Add the **AirDrop** Quick Settings tile (*Off*, *Ask*, *Auto-accept*, *Send only*), or control via root CLI:
+## Install
 
+1. Download the `airdrop-build` artifact from the latest successful [Actions run](../../actions), and check `xuanyuan-airdrop.zip` against its `SHA256SUMS.txt` (also printed in the run log).
+2. Flash `xuanyuan-airdrop.zip` in **KernelSU / KernelSU Next** or **Magisk** and reboot. The installer checks the device, kernel, stock driver hash and every file's checksum.
+3. Open the **AirDrop** app (installed by the module) and grant root, notifications and Nearby devices.
+4. First run, in a terminal:
+   ```sh
+   su -c "airdropctl preflight"
+   su -c "airdropctl test-stock-cycle"   # must print RESULT: OK
+   ```
+5. Turn AirDrop on from the app or Quick Settings tile. That loads the AWDL driver into RAM. It isn't loaded at boot unless you enable that.
+
+Useful commands:
 ```sh
-su -c "/data/adb/modules/xiaomi15-airdrop/bin/airdropctl status"
-su -c "/data/adb/modules/xiaomi15-airdrop/bin/airdropctl set-mode ask"
-su -c "/data/adb/modules/xiaomi15-airdrop/bin/airdropctl set-config --channel 6 --speed max"
-su -c "/data/adb/modules/xiaomi15-airdrop/bin/airdropctl browse 10"
-su -c "/data/adb/modules/xiaomi15-airdrop/bin/airdropctl send --to 'iPhone' /sdcard/Download/photo.jpg"
-su -c "/data/adb/modules/xiaomi15-airdrop/bin/airdropctl cancel-send"
-su -c "/data/adb/modules/xiaomi15-airdrop/bin/airdropctl cancel-receive"
+su -c "airdropctl status"
+su -c "airdropctl set-config --channel 6"     # or 149, see below
+su -c "airdropctl unload"                     # back to the stock driver (or just reboot)
+su -c "sh /data/adb/modules/xiaomi15-airdrop/bin/region_check.sh stock"
 ```
 
----
+## Channels and speed (measured on this phone)
 
-## How It Works
+The AWDL interface isn't registered with Qualcomm's concurrency manager, so the chip doesn't split Wi-Fi and AWDL across its two radios. When the phone's own Wi-Fi is on a different channel, the two fight over one radio. Measured with a 99 MB video from an iPhone:
 
-```
-┌──────────────────────────────────────────────────────────────────────────┐
-│  Android App  : HyperOS Super Island + BLE Continuity wake + QS Tile +   │
-│                 Share Sheet + Live↔Motion Photo + Transfer History       │
-├──────────────────────────────────────────────────────────────────────────┤
-│  owly + airdropd/ctl : AWDL TAP (awdl0) + mDNS + HTTPS/TLS server :8771  │
-├──────────────────────────────────────────────────────────────────────────┤
-│  RAM-only qcacld-3.0 patches : awdlndi0 + awdlmon0 + raw TX bypass       │
-│                                + HW RX MAC filter (WMI ACK)              │
-├──────────────────────────────────────────────────────────────────────────┤
-│  Stock Qualcomm Wi-Fi FW (unmodified) : wlan0 DBS stays connected        │
-└──────────────────────────────────────────────────────────────────────────┘
-```
+| Xiaomi's Wi-Fi | AirDrop channel | Result |
+|---|---|---|
+| Connected, 5 GHz | 6 | Wi-Fi stays up; **≈150 KB/s**; discovery sometimes intermittent |
+| Connected, 5 GHz | 44 / 149 | ❌ Android drops and reconnects Wi-Fi |
+| Connected, 2.4 GHz | 149 | ❌ Wi-Fi can't complete new connections; phone invisible |
+| **Not connected** | **149** | **≈640 KB/s**, best result |
 
-Inspect the patches directly:
-- [`patches/0001-qcacld-3.0-sm8750-concurrent-awdl.patch`](patches/0001-qcacld-3.0-sm8750-concurrent-awdl.patch) — concurrent NDI + monitor vdevs, raw `00:17:f2` Action + `0x0088` QoS Data TX bypass, `WMI_VDEV_ADD_MAC_ADDR_TO_RX_FILTER_CMDID` HW ACK filter, and `awdl_*` sysfs tunables.
-- [`patches/dada/0002-qca-wifi-host-cmn-peach-awdl-mon-coexist-5.2.1.119O.patch`](patches/dada/0002-qca-wifi-host-cmn-peach-awdl-mon-coexist-5.2.1.119O.patch) — monitor-mode coexistence on Xiaomi 15 `peach_v2` (`5.2.1.119O`).
-- [`patches/0003`–`0008`](patches/) — `omdrop-owl` static musl build, Android FUSE `renameat2` fallback, `owly standalone`, periodic mDNS re-announce, upload watchdog, TSV live progress, and Apple Live Photo (`0x3f9` / `.pvt`) support.
+So: **channel 6** if you want to stay on Wi-Fi, or **channel 149 with Wi-Fi disconnected** (mobile data on) for big transfers.
 
----
+Speed is also capped by the design: received frames come in through a monitor interface, so there's no Block-Ack/A-MPDU, plus a userspace data path and a fixed channel. See [`docs/NOTES.md`](docs/NOTES.md).
 
-## Build from Source (Xiaomi 15 `dada`)
+## Build from source
 
-```sh
-scripts/build/build_dada_ko.sh          # builds & ABI-verifies qca_cld3_peach_v2-awdl.ko
-scripts/build/build_dada_userspace.sh   # patches omdrop-owl (0003..0008) & builds static aarch64-musl owly
-cd android-app && ./gradlew assembleRelease
-scripts/build/package_dada_magisk.sh    # assembles Magisk/KernelSU zip + SHA256SUMS.txt
-```
+The [workflow](.github/workflows/main.yml) runs on demand (`workflow_dispatch`, about 25 min on a free runner):
+1. Fetches the AOSP toolchain, Xiaomi kernel source and Qualcomm Wi-Fi source.
+2. Builds the unmodified **baseline** driver and the **AWDL** driver, ABI-checking both against the Xiaomi 15 and the AWDL driver against the 15 Ultra stock driver.
+3. Builds `owly` (omdrop-owl 0.5.0 + patches 0003–0009) and the Android app.
+4. Packages `xuanyuan-airdrop.zip` and uploads everything with `SHA256SUMS.txt`.
 
-### 2-Minute Gate 0 Quickstart (Porting to Another Qualcomm Phone)
+Local equivalents: `scripts/build/build_dada_ko.sh` then `scripts/build/build_dada_userspace.sh`.
 
-Before compiling anything for a new device, verify over `adb` (root) that your phone runs `qcacld-3.0` and supports raw AWDL frames:
+## Known limitations
 
-```sh
-./scripts/gate0/razr_recon.sh
-adb push scripts/gate0/nl80211_safe_probe.py /data/local/tmp/
-adb shell 'su -c "python3 /data/local/tmp/nl80211_safe_probe.py --mode list"'
-adb shell 'su -c "python3 /data/local/tmp/nl80211_safe_probe.py --iface wlan0 --mode action --freqs 5220,5745,2437 --count 10"'
-adb shell 'su -c "python3 /data/local/tmp/nl80211_safe_probe.py --iface wlan0 --mode data   --freqs 5220,5745,2437 --count 10"'
-```
+- **Wi-Fi coexistence:** see the table above.
+- **Fixed-channel discovery:** the phone stays on one channel rather than following the iPhone's AWDL schedule, so discovery can take a while.
+- **No hotspot while AirDrop is on:** WCN7851 can't run SoftAP alongside the AWDL monitor interface.
+- **Xiaomi-only driver features absent while loaded:** for example Xiaomi's P2P header compression (`p2phc`). There's no regulatory effect.
+- **ROM coupling:** an OTA that changes the stock Wi-Fi driver needs a re-check (and possibly a rebuild) before AirDrop loads again.
 
-See [`docs/NOTES.md`](docs/NOTES.md) and [`docs/AWDL-SPEC.md`](docs/AWDL-SPEC.md) for deep field notes and ABI porting guidance.
+## Project docs
 
----
+- [`docs/HANDOFF-XUANYUAN.md`](docs/HANDOFF-XUANYUAN.md): full state of this port, findings and open items
+- [`docs/NOTES.md`](docs/NOTES.md), [`docs/AWDL-SPEC.md`](docs/AWDL-SPEC.md): field notes and driver design (Razr / Xiaomi 15)
+- [`CHANGELOG.md`](CHANGELOG.md): Xiaomi 15 port history
 
-## Known Limitations
+## Credits and license
 
-- **Fixed-channel discovery latency:** Announces on a single configured channel (Ch 6 / 44 / 149) rather than dynamically hopping the peer's AWDL channel sequence, so initial discovery can take a few seconds.
-- **No simultaneous SoftAP hotspot:** WCN7851 cannot run SoftAP and the AWDL monitor vdev concurrently.
-- **Kernel/ROM coupling:** Because `qca_cld3_peach_v2-awdl.ko` is an out-of-tree kernel module, it must be rebuilt after ROM or kernel OTA updates.
-
----
-
-## Credits & License
-
-- Original Qualcomm SM8750/WCN7851 port and upstream repository: **[`Th0rgal/qualcomm-airdrop`](https://github.com/Th0rgal/qualcomm-airdrop)** (MIT).
-- AWDL / AirDrop userspace built on **[`t4t5/omdrop-owl`](https://github.com/t4t5/omdrop-owl)** (MIT) and the **[`seemoo-lab/owl`](https://github.com/seemoo-lab/owl)** / [Open Wireless Link](https://owlink.org/) research (SEEMOO, TU Darmstadt).
-- Kernel patches modify Qualcomm `qcacld-3.0` / `qca-wifi-host-cmn` (GPL-2.0 / ISC dual-licensed source).
-- **License:** Original scripts, Magisk module, and Android app in this repo are **MIT**; kernel patches are **GPL-2.0** matching the files they modify.
-- Apple, AirDrop, and AWDL are trademarks of Apple Inc. Independent interoperability project, unaffiliated with Apple, Qualcomm, Motorola, or Xiaomi.
+- **Xiaomi 15 Ultra port:** [`shivamkadbhane`](https://github.com/shivamkadbhane).
+- **Xiaomi 15 (`dada`) port**, including Super Island, Live Photo ↔ Motion Photo conversion, transfer history and cancel: [`DarkXonline/qualcomm-airdrop`](https://github.com/DarkXonline/qualcomm-airdrop).
+- **Original project and SM8750 / WCN7851 driver work:** [`Th0rgal/qualcomm-airdrop`](https://github.com/Th0rgal/qualcomm-airdrop) (MIT).
+- AirDrop userspace: [`t4t5/omdrop-owl`](https://github.com/t4t5/omdrop-owl) (MIT), building on [`seemoo-lab/owl`](https://github.com/seemoo-lab/owl) / [Open Wireless Link](https://owlink.org/) (SEEMOO, TU Darmstadt).
+- License: scripts, module and app are **MIT** ([LICENSE](LICENSE)); kernel patches are **GPL-2.0**, matching the `qcacld-3.0` / `qca-wifi-host-cmn` files they modify.
+- Apple, AirDrop and AWDL are trademarks of Apple Inc. This is an independent interoperability project, not affiliated with Apple, Qualcomm or Xiaomi.
