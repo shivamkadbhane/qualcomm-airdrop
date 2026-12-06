@@ -19,18 +19,15 @@ jobs:
             f=$(grep -rln --include='*.[ch]' -E "$1" $2 | head -${4:-1})
             for x in $f; do echo "=== $x :: $1"; RE="$1" N="${3:-60}" awk 'BEGIN{re=ENVIRON["RE"];n=ENVIRON["N"]} $0~re{p=1} p{print NR": "$0; if(++c>=n) exit}' "$x"; done
           }
-          fn '^QDF_STATUS wma_create_peer\(' cld/core/wma 12
-          fn '^(QDF_STATUS|void|int) wma_remove_peer\(' cld/core/wma 8
-          fn 'wma_add_sta_ndi_mode\(tp_wma_handle' cld/core/wma 110
-          fn '^QDF_STATUS wma_send_peer_assoc\(' cld/core/wma 12
-          fn '^struct peer_assoc_params \{' cmn/wmi/inc 130
-          fn '^struct peer_create_params \{' cmn/wmi/inc 20
-          fn 'lim_add_ndi_peer\(' cld/core/mac/src/pe 60 2
-          echo "##### addba in lim"; grep -rn -i "addba" cld/core/mac/src/pe/lim/*.c | head -60
-          echo "##### cdp_addba callers"; grep -rn "cdp_addba_requestprocess\|cdp_addba_responsesetup\|cdp_set_addba_response" cld | head -20
-          fn '^static int dp_addba_requestprocess_wifi3\(|^int dp_addba_requestprocess_wifi3\(' cmn/dp 90
-          echo "##### ba offload / rx ba svc"; grep -rn -i "ba_offload\|rx_ba_offload\|WMI_SERVICE_.*BA\b\|addba_offload\|BA_OFFLOAD" cld/core cmn/wmi/inc api/fw/wmi_services.h 2>/dev/null | head -30
-          echo "##### peer stats addba/ampdu"; grep -rn -i "ampdu\|addba\|ba_sess\|num_ba" cmn/dp/inc/cdp_txrx_stats_struct.h | head -40
-          echo "##### NDI peer type"; grep -rn "WMI_PEER_TYPE_NAN_DATA" cld/core/wma/src | head
-          echo "##### wma_create_peer callers"; grep -rn "wma_create_peer(" cld/core | head
-          echo "##### peer assoc ht flags"; grep -rn "WMI_PEER_HT\b\|WMI_HOST_PEER_HT\b\|need_ptk_4_way\|peer_ht_caps\|is_wme_set\|qos_flag" cld/core/wma/src/wma_mgmt.c | head -30
+          L=cld/core/mac/src/pe
+          sed -n '1700,1860p' $L/lim/lim_process_action_frame.c | nl -ba -v1700
+          echo "##### action dispatch BA category"; grep -n "ACTION_CATEGORY_BACK\|case ACTION_CATEGORY\|lim_process_action_frame(" $L/lim/lim_process_action_frame.c | head -30
+          sed -n '2395,2440p' $L/lim/lim_process_action_frame.c | nl -ba -v2395
+          echo "##### lim_add_ndi_peer rest + callers"; sed -n '98,175p' $L/nan/nan_datapath.c | nl -ba -v98; grep -n "lim_add_ndi_peer(" $L/nan/nan_datapath.c
+          echo "##### ndi addba / ndp in action path"; grep -rn "NDI_MODE\|is_ndi\|QDF_NDI_MODE" $L/lim/lim_process_action_frame.c $L/lim/lim_process_mlm_rsp_messages.c $L/lim/lim_utils.c | head -20
+          fn '^QDF_STATUS lim_send_addba_response_frame\(' $L/lim 140
+          echo "##### peer assoc wmi send"; grep -rn "wmi_unified_peer_assoc_send\|wmi_unified_send_peer_assoc" cld/core/wma/src/wma_mgmt.c cmn/wmi/inc/wmi_unified_api.h | head
+          grep -n "target_rate_set\b" -A8 cmn/wmi/inc/wmi_unified_param.h | head -14
+          echo "##### mgmt rx -> lim for NDI"; grep -rn "WMI_VDEV_TYPE_NDI\|QDF_NDI_MODE" cld/core/wma/src/wma_mgmt.c | head
+          echo "##### cdp_find_peer_exist_on_vdev / peer_state_update proto"; grep -rn "^cdp_find_peer_exist_on_vdev\|^static inline bool cdp_find_peer_exist_on_vdev\|cdp_peer_state_update(" -A3 cmn/dp/inc/cdp_txrx_cmn.h cmn/dp/inc/cdp_txrx_peer_ops.h | head -20
+          grep -rn "static inline.*cdp_addba_requestprocess\|^int cdp_addba_requestprocess" -A6 cmn/dp/inc/*.h | head -12
