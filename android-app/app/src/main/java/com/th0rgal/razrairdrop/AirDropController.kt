@@ -80,7 +80,7 @@ data class AirDropState(
     val discoverable: Boolean = false,
     val mode: ReceiveMode = ReceiveMode.OFF,
     val preferredMode: ReceiveMode = ReceiveMode.ASK,
-    val deviceName: String = "Xiaomi 15",
+    val deviceName: String = "Xiaomi 15 Ultra",
     val downloadDir: String = "/sdcard/Download/AirDrop",
     val channel: Int = 6,
     val freq: Int = 2437,
@@ -249,7 +249,7 @@ object AirDropController {
     ): AirDropState {
         val cmd = buildString {
             append("set-config")
-            append(" --name ").append(shellQuote(deviceName.trim().ifBlank { "Xiaomi 15" }))
+            append(" --name ").append(shellQuote(deviceName.trim().ifBlank { "Xiaomi 15 Ultra" }))
             append(" --dir ").append(shellQuote(downloadDir.trim().ifBlank { "/sdcard/Download/AirDrop" }))
             append(" --channel ").append(channel)
             append(" --speed ").append(shellQuote(speedProfile))
@@ -513,7 +513,7 @@ object AirDropController {
             discoverable = obj.optBoolean("discoverable", false),
             mode = ReceiveMode.fromWire(obj.optString("mode", "off")),
             preferredMode = ReceiveMode.fromWire(obj.optString("preferred_mode", "ask")),
-            deviceName = obj.optString("device_name", "Xiaomi 15"),
+            deviceName = obj.optString("device_name", "Xiaomi 15 Ultra"),
             downloadDir = obj.optString("download_dir", "/sdcard/Download/AirDrop"),
             channel = obj.optInt("channel", 6),
             freq = obj.optInt("freq", 2437),
