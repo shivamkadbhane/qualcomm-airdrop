@@ -8,7 +8,18 @@ Native AirDrop (AWDL, `owly`) on a Xiaomi 15 Ultra, ported from the Xiaomi 15 (`
 
 **Working on the phone:** iPhone ↔ Xiaomi photos both ways, videos, **Live Photos iPhone → Xiaomi** (arrive as Motion Photos), **Fast mode** (verified ≈620–635 KB/s), the notification name and the credits. Xiaomi → iPhone Live Photo not yet tested.
 
-**Installed now:** `xuanyuan-airdrop-v2.0.0.zip` (SHA-256 `209b379b…`), CI-packaged from fork commit `dc72528` ([run 47619037306](https://github.com/shivamkadbhane/qualcomm-airdrop/actions/runs/47619037306)). The CI now builds the flashable zip itself, so the hand-packaging section below is historical.
+**Installed now:** `xuanyuan-airdrop-v2.0.0.zip` (SHA-256 `209b379b…`), CI-packaged from fork commit `dc72528` ([run 47619037306](https://github.com/shivamkadbhane/qualcomm-airdrop/actions/runs/47619037306)). The user was told on 2026-12-06 to reflash it over the exp80 test build; confirm it with `su -c "dmesg | grep 'AWDL: monitor width'"` (no output = v2.0.0 driver). The CI now builds the flashable zip itself, so the hand-packaging section below is historical. Repo `main` = `e8cb342`; build inputs identical to `dc72528`.
+
+## START HERE: next step (decided 2026-12-06)
+
+**Stage B feasibility test (speed).** The user agreed in principle; confirm "go" and that v2.0.0 is flashed, then build.
+- Why: ~600 KB/s ceiling. AWDL data arrives on the monitor vdev and is bridged in userspace, so firmware never forms a Block-Ack session with the iPhone and the iPhone sends single MPDUs (`docs/NOTES.md` §1).
+- Test (one or two build cycles, then stop if negative): add a minimal runtime knob (module param or sysfs, like `awdl_freq`) that creates a firmware peer for the iPhone's AWDL MAC on the existing NDI vdev `awdlndi0` (created in patch 0001 via `hdd_awdl_ndi_create`; bridge in `wma_awdl_bridge_start`, RX filter `wma_awdl_rx_filter_arm`). Check two things only: (1) firmware accepts the peer without an assert; (2) the iPhone forms a BA session and sends A-MPDUs (driver/firmware RX stats: ADDBA, A-MPDU counters). Keep the knob default-off and log every step to dmesg.
+- Expected odds given to the user (guesses): firmware accepts ≈50–60 %; A-MPDUs flow ≈25 % overall. Payoff if yes: several MB/s (≈3–10×); double-digit MB/s not reachable. Build-out after a yes is large (data path off monitor, owly receive changes, several cycles).
+- Risk told to the user: same no-brick guarantees (RAM-only, no partition writes, no load at boot, boot-loop guard, KernelSU safe mode). Realistic bad outcomes: Wi-Fi firmware crash/restart, occasional kernel-panic reboot, transfers failing during the test (owly may lose the frames once firmware owns the peer — expected, informative).
+- **Not recommended:** the `policy_mgr` rewrite for Wi-Fi drops (higher in-use disruption, ≈30–40 % odds, no speed gain). Fast mode is the accepted workaround for drops.
+
+Other offered items, not confirmed by the user: drop ch 44 from the app's channel picker; Fast mode check that mobile data actually has signal; Xiaomi → iPhone Live Photo test; check the progress ring moves during a transfer; official Quick Share/AirDrop interop check (module off, update Play services) since HyperOS 3 support may arrive.
 
 ## Device facts (from the phone, verified)
 
@@ -41,8 +52,12 @@ The stock driver's 584 imports match the Xiaomi 15 driver's, CRCs included, so t
 | `9c8a8db` | AWDL driver: `enable_edca_params` forced to `false` (see EDCA below) |
 | `a784bbb` | `magisk-module/bin/region_check.sh`: read-only region/band snapshot |
 | `424d114` | `patches/0009-owly-live-photo-receive-advertisement.patch`: Live Photo advertisement missing from the published 0008 |
+| `d60a818` | Credits (`shivamkadbhane`, crediting Th0rgal and DarkXonline), in-repo `magisk-module/` for xuanyuan, CI packages the flashable zip, README rewrite |
+| `e297957` | App notification uses the configured device name |
+| `dc72528` | Fast mode (v2.0.0) |
+| `8ec0d2a` / `5564c43` | 80 MHz SCC experiment and its revert |
 
-### Module packaging (not in the repo yet — first open item)
+### Module packaging (historical — now in the repo and CI since `d60a818`)
 
 The zip is assembled by hand from the **v1.9.0 Xiaomi 15 release zip**:
 1. In `customize.sh` and `bin/airdropctl`: change the device check `dada` → `xuanyuan`, and the expected stock hash `592a1169…` → `d0772e45…`.
@@ -102,11 +117,11 @@ Patch `patches/xuanyuan/0003-awdl-match-sta-width.patch` (commit 8ec0d2a, build 
 
 ## Open items (user's priority order)
 
-1. **Credits.** Module author `shivamkadbhane`, crediting Th0rgal (Razr / upstream) and DarkXonline (Xiaomi 15). Fix `module.prop`, the `customize.sh` banner (device and target text), and **rewrite `README.md` for the 15 Ultra fork** (device table, build-from-source flow, findings above, known limitations, credits). Move the module edits into the repo's `magisk-module/`.
+1. ~~**Credits.**~~ Done in `d60a818`. Was: Module author `shivamkadbhane`, crediting Th0rgal (Razr / upstream) and DarkXonline (Xiaomi 15). Fix `module.prop`, the `customize.sh` banner (device and target text), and **rewrite `README.md` for the 15 Ultra fork** (device table, build-from-source flow, findings above, known limitations, credits). Move the module edits into the repo's `magisk-module/`.
 2. ~~**Notification shows the old name**~~ Fixed in `e297957` (it was hard-coded in `AirDropWakeService`). Was: ("Xiaomi 15") after renaming to "Xiaomi 15 Ultra" in the app. `airdropctl status` shows the new name, so it's app-side.
 3. **About 30 s "lag": not a bug.** Measured 2.58 MB in 30 s and 3.45 MB in 27 s, which is channel-6 throughput; owly writes `done` at the last byte, and airdropd polls every 0.25 s. iOS shows "Sent" once its socket buffer has taken the data. Still open: check whether the Xiaomi progress ring moves during a transfer. Original note: `airdropd.log`: "receive preparing" → "receive done" is ~30 s even for small JPEGs, while the iPhone shows "sent" much sooner. Trace in owly (0007 progress / post-upload wait) and `airdropd`.
 4. **Fast mode: implemented** (`airdropctl` `--fast-mode`, `service.sh` boot restore, app switch and note). Roaming = any `true` in `getprop gsm.operator.isroaming`. The phone test proved AWDL keeps working with Wi-Fi switched off. `cmd wifi` writing to a file fails with `Failed transaction`; pipe it through `grep` or `cat` instead. User spec: while AirDrop is on, **check whether roaming is on**. If roaming, don't switch, or ask first. Otherwise, **disconnect Wi-Fi, make sure mobile data is on, and use AWDL ch 149**; restore Wi-Fi and the previous channel when AirDrop turns off.
-5. Later, a big job: register the AWDL vdev with `policy_mgr` / DBS, and match the STA channel width on 149. Speed roadmap per `docs/NOTES.md` (capability advertisement, follow peer channel schedule, NDI data path).
+5. Later, a big job: register the AWDL vdev with `policy_mgr` / DBS (not recommended, see START HERE). Matching the STA width on 149 was tried and did not help (see the experiment result above). Speed roadmap per `docs/NOTES.md` (capability advertisement, follow peer channel schedule, NDI data path).
 
 ## Working rules with this user
 
