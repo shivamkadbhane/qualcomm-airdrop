@@ -44,6 +44,7 @@ Usage:
       --load-at-boot <0|1>           Swap driver at boot
       --restore-on-off <0|1>         Auto-restore stock KO when AirDrop turns Off
       --fast-mode <0|1>              While on: Wi-Fi off, mobile data on, ch 149 (ch 6 + Wi-Fi when roaming)
+      --accept-addba <0|1>           Test: answer the iPhone's Block-Ack request (A-MPDU receive), default 0
   airdropctl browse [secs]           Scan nearby AirDrop receivers (default 5s)
   airdropctl send [options] [--] <file...> | --url <URL>
       --to <NAME>                    Target device name
@@ -123,6 +124,7 @@ AUTO_START="0"
 LOAD_AT_BOOT="0"
 RESTORE_ON_OFF="0"
 FAST_MODE="0"
+ACCEPT_ADDBA="0"
 # AWDL data TX tuning (live-switchable):
 #   max        HT MCS7 (65 Mbps) + multi-packet A-MSDU   (default, verified with iPhone)
 #   fast       HT MCS4 (39 Mbps) + multi-packet A-MSDU   (more robust at longer range)
@@ -166,6 +168,7 @@ save_config() {
     printf 'LOAD_AT_BOOT=%s\n' "$(shell_quote "$LOAD_AT_BOOT")"
     printf 'RESTORE_ON_OFF=%s\n' "$(shell_quote "$RESTORE_ON_OFF")"
     printf 'FAST_MODE=%s\n' "$(shell_quote "$FAST_MODE")"
+    printf 'ACCEPT_ADDBA=%s\n' "$(shell_quote "$ACCEPT_ADDBA")"
     printf 'SPEED_PROFILE=%s\n' "$(shell_quote "$SPEED_PROFILE")"
   } > "$tmp"
   mv -f "$tmp" "$CFG_FILE"
@@ -609,6 +612,7 @@ radio_up() {
         --mac "$AWDL_MAC" \
         --name "$DEVICE_NAME" \
         --peers-file "$PEERS_FILE" \
+        $([ "$ACCEPT_ADDBA" = "1" ] && echo --accept-addba) \
         </dev/null >> "$RUN_DIR/standalone.log" 2>&1 &
     echo $! > "$RUN_DIR/standalone.pid"
 
@@ -851,6 +855,10 @@ cmd_set_config() {
         ;;
       --fast-mode)
         case "${2:-0}" in 1) FAST_MODE=1 ;; *) FAST_MODE=0 ;; esac
+        shift 2
+        ;;
+      --accept-addba)
+        case "${2:-0}" in 1) ACCEPT_ADDBA=1 ;; *) ACCEPT_ADDBA=0 ;; esac
         shift 2
         ;;
       --speed)

@@ -1,6 +1,6 @@
 id=xiaomi15-airdrop
 name=Xiaomi 15 Ultra (xuanyuan) - Native AirDrop (AWDL / owly)
-version=2.0.0-xuanyuan-OS4.0.8.0-k6.6.118
+version=2.0.0-addba-xuanyuan-OS4.0.8.0-k6.6.118
 versionCode=200
 author=shivamkadbhane (Xiaomi 15 Ultra port) - based on DarkXonline (Xiaomi 15) and Th0rgal (qualcomm-airdrop)
 description=RAM-only concurrent AWDL driver + owly AirDrop daemon for Xiaomi 15 Ultra (HyperOS OS4.0.8.0.XOAEUXM, kernel 6.6.118). Built from source. Root-only control, preflight checks, auto-rollback to stock Wi-Fi. Driver is not swapped at boot unless enabled. Zero /vendor or /boot edits. Credits: Th0rgal (upstream, Razr 60 Ultra), DarkXonline (Xiaomi 15 port).

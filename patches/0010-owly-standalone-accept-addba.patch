@@ -1,0 +1,22 @@
+diff --git a/crates/owly-cli/src/standalone.rs b/crates/owly-cli/src/standalone.rs
+index 6e8056d..046e5bd 100644
+--- a/crates/owly-cli/src/standalone.rs
++++ b/crates/owly-cli/src/standalone.rs
+@@ -38,6 +38,9 @@ pub struct Args {
+     /// Send unicast without 802.11 ACK (default false for WCN7851 bridge).
+     #[arg(long, default_value_t = false)]
+     pub no_ack: bool,
++    /// Answer the phone's ADDBA request so it can send A-MPDUs (test, default off).
++    #[arg(long, default_value_t = false)]
++    pub accept_addba: bool,
+     /// Optional file updated atomically with one valid peer MAC per line (`--peers-file`).
+     #[arg(long, default_value = "/data/local/tmp/awdl/peers.txt")]
+     pub peers_file: PathBuf,
+@@ -130,6 +133,7 @@ pub async fn run(args: Args) -> Result<ExitCode, String> {
+ 
+     let mut cfg = Config::new(mac, &name, RadioConstraints { channel, presence });
+     cfg.no_ack = args.no_ack;
++    cfg.accept_addba = args.accept_addba;
+     cfg.rssi_threshold = args.rssi_min;
+     cfg.qos_data = true;
+     cfg.accept_psf_peers = true;
